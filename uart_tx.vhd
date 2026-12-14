@@ -12,7 +12,8 @@ entity uart_tx is
 		tx_start_i: in std_logic;
 		tx_data_i: in std_logic_vector(7 downto 0);
 		tx_o: out std_logic;
-		tx_busy_o: out std_logic
+		tx_busy_o: out std_logic;
+		tx_done_o: out std_logic
 	);
 end entity uart_tx;
 
@@ -25,6 +26,7 @@ architecture rtl of uart_tx is
 	signal data_reg : std_logic_vector(7 downto 0) := (others => '0');
 	signal tx_reg : std_logic := '1'; -- jalur UART diam = '1'
 	signal busy_reg: std_logic := '0';
+	signal done_reg: std_logic := '0'; -- tanda byte selesai
 	
 begin
 	
@@ -37,7 +39,9 @@ begin
 				bit_idx <= 0;
 				tx_reg <= '1';
 				busy_reg <= '0';
+				done_reg <= '0';
 			else
+				done_reg <= '0'; -- default
 				case state is
 				
 					-- menunggu perintah
@@ -84,6 +88,7 @@ begin
 						if clk_cnt = CLKS_PER_BIT - 1 then
 							clk_cnt <= 0;
 							busy_reg <= '0';
+							done_reg <= '1'; -- byte selesai terkirim
 							state <= S_IDLE;
 						else
 							clk_cnt <= clk_cnt + 1;
@@ -97,6 +102,7 @@ begin
 	
 	tx_o <= tx_reg;
 	tx_busy_o <= busy_reg;
+	tx_done_o <= done_reg;
 	
 end architecture rtl;
 					
