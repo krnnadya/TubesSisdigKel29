@@ -128,7 +128,7 @@ begin
 			tx_done     => tx_done,
 			-- kontrol
 			load_shift  => load_shift,
-			clr_cnt_rx  => clr_cnt,
+			clr_cnt     => clr_cnt,
 			load_AB     => load_ab,
 			load_result => load_result,
 			load_tx     => load_tx,
