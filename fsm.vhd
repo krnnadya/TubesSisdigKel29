@@ -12,7 +12,7 @@
 -- 2. Sinyal status : rx_valid, byte_8, tx_busy, tx_done
 --
 -- OUTPUT:
--- 1. Sinyal kontrol : load_shift, clr_cnt_rx, load_AB, load_result, load_tx, tx_start
+-- 1. Sinyal kontrol : load_shift, clr_cnt, load_AB, load_result, load_tx, tx_start
 --	   tx_next, clr_led, set_done, busy
 -- 2. Debug : state_dbg
 -------------------------------------------------------------------------------
@@ -26,20 +26,20 @@ entity fsm is
 
 		-- ===== STATUS =====
 		rx_valid    : in  std_logic;  -- dari uart_rx
-		byte_8    	: in  std_logic;  -- dari rx_buffer
+		byte_8    	: in  std_logic;  -- dari datapath
 		tx_busy     : in  std_logic;  -- dari uart_tx
 		tx_done     : in  std_logic;  -- dari uart_tx
 
 		-- ===== KONTROL =====
-		load_shift  : out std_logic;  -- ke rx_buffer : simpan byte baru, cnt_rx+1
-		clr_cnt_rx  : out std_logic;  -- ke rx_buffer : cnt_rx <= 0
+		load_shift  : out std_logic;  -- ke datapath : simpan byte baru, byte_cnt+1
+		clr_cnt	   : out std_logic;  -- ke datapath : byte_cnt <= 0
 		load_AB     : out std_logic;  -- ke Reg A, Reg B
 		load_result : out std_logic;  -- ke Reg hasil + Reg flag
-		load_tx     : out std_logic;  -- ke tx_buffer : salin hasil, cnt_tx <= 0
+		load_tx     : out std_logic;  -- ke datapath : salin hasil
 		tx_start    : out std_logic;  -- ke uart_tx   : kirim tx_data
-		tx_next     : out std_logic;  -- ke tx_buffer : geser 8 bit, cnt_tx+1
-		clr_led     : out std_logic;  -- ke Reg LED   : matikan done/NaN/Inf/Zero
-		set_done    : out std_logic;  -- ke Reg LED   : nyalakan done
+		tx_next     : out std_logic;  -- ke datapath : geser 8 bit, byte_cnt+1
+		clr_led     : out std_logic;  -- ke Reg LED   : matikan done/NaN/Inf/Zero, nyalakan busy
+		set_done    : out std_logic;  -- ke Reg LED   : nyalakan done, matikan busy
 		busy        : out std_logic;  -- langsung ke LED busy
 
 		-- ===== DEBUG: nomor state =====
@@ -74,7 +74,7 @@ begin
 		-- nilai default
 		next_state  <= state;
 		load_shift  <= '0';
-		clr_cnt_rx  <= '0';
+		clr_cnt     <= '0';
 		load_AB     <= '0';
 		load_result <= '0';
 		load_tx     <= '0';
@@ -106,7 +106,7 @@ begin
 			-- Mengunci 32 bit A & 32 bit B -> salin ke Reg A dan Reg B.
 			when LATCH =>
 				load_AB    <= '1';
-				clr_cnt_rx <= '1';
+				clr_cnt    <= '1';
 				next_state <= COUNT;
 
 			-- Menghitung A kali B
@@ -142,7 +142,7 @@ begin
 			-- Meyalakan LED done (kembali ke IDLE).
 			when DONE =>
 				set_done   <= '1';
-				clr_cnt_rx <= '1';
+				clr_cnt    <= '1';
 				next_state <= IDLE;
 
 		end case;
