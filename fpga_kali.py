@@ -1,21 +1,17 @@
 """
-Uji Floating Point Multiplier di board DE1 lewat kabel serial (UART).
-EL2002 Sistem Digital - Kelompok 29
+TUGAS BESAR SISTEM DIGITAL EL2002
+KELOMPOK 29
+Uji Floating Point Multiplier di board DE1 lewat kabel serial (UART)
 
-Persiapan:   pip install pyserial
 Cara pakai:
   python fpga_kali.py                 -> tampilkan daftar port COM yang terdeteksi
-  python fpga_kali.py COM3            -> mode coba: ketik A dan B (angka desimal atau rumus)
+  python fpga_kali.py COM3            -> ketik A dan B
 
-Format kirim : A (4 byte) lalu B (4 byte), MSB dulu   -> 8 byte
-Format terima: hasil double 64 bit, MSB dulu          -> 8 byte
-UART         : 115200 baud, 8 data bit, tanpa parity, 1 stop bit (8N1)
-
-Di mode coba ditampilkan tanda [KIRIM] dan [TERIMA], tiga hasil, lalu [BERHASIL] atau [GAGAL]:
-  keluaran FPGA          : 8 byte yang dikirim balik oleh board
-  perkalian heksadesimal : A single x B single dihitung Python (kunci jawaban, harus SAMA dengan FPGA)
-  perkalian biasa        : angka yang diketik dikalikan seperti kalkulator (desimal tepat),
-                           tanpa diubah ke biner dulu -> boleh sedikit beda dari FPGA
+  Program akan menampilkan tanda [KIRIM] dan [TERIMA], tiga hasil, lalu [BERHASIL] atau [GAGAL]:
+    Keluaran FPGA          : 8 byte yang dikirim balik oleh FPGA
+    Perkalian heksadesimal : A x B (single precision) dihitung Python -> harus SAMA dengan FPGA
+    Perkalian biasa        : Perkalian seperti kalkulator (desimal tepat), tanpa diubah ke biner
+                            dulu -> boleh sedikit beda dari FPGA
 """
 import ast
 import decimal
@@ -33,7 +29,7 @@ except ImportError:
 BAUD = 115200
 NAN_C = 0x7FF8000000000000
 
-# ---------------------------------------------------------------- konversi
+#  konversi ke single precision
 def float_ke_bit32(x):
     """angka desimal -> 32 bit IEEE 754 single"""
     return struct.unpack(">I", struct.pack(">f", x))[0]
@@ -48,15 +44,14 @@ def bit64_ke_float(b):
 
 
 def hasil_benar(a, b):
-    """Jawaban yang benar (dihitung Python) dalam bentuk 64 bit.
-    float32 x float32 selalu tepat (tanpa pembulatan) di double."""
+    """Jawaban yang benar (dihitung Python)"""
     p = bit32_ke_float(a) * bit32_ke_float(b)
     if math.isnan(p):
         return NAN_C
     return int.from_bytes(struct.pack(">d", p), "big")
 
 
-# ---- rumus yang boleh diketik: + - * / ** ^ ( ), sqrt(), akar(), pi, e
+# rumus yang boleh diketik: + - * / ** ^ ( ), sqrt(), akar(), pi, e
 _PI_50 = "3.14159265358979323846264338327950288419716939937510"
 _OPERASI = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
             ast.Div: operator.truediv, ast.Pow: operator.pow,
@@ -123,8 +118,7 @@ def baca_angka(teks):
 
 
 def kali_biasa(a, b):
-    """Perkalian seperti kalkulator dari nilai desimal tepat: 0.1 x 3 = 0.3,
-    sqrt(2) x sqrt(2) = 2. Ditampilkan sampai 17 angka penting."""
+    """Perkalian seperti kalkulator dari nilai desimal tepat. Ditampilkan sampai 17 angka penting."""
     with decimal.localcontext() as ctx:
         ctx.prec = 60
         ctx.traps[decimal.InvalidOperation] = False
@@ -147,14 +141,13 @@ def rincian32(b):
     return f"S={s} E={e:3d} F=0x{f:06X}"
 
 
-# ---------------------------------------------------------------- komunikasi
+# komunikasi
 def heks(byte_data):
     return " ".join(f"{x:02X}" for x in byte_data)
 
 
 def kirim_terima(ser, a, b, tampil=False):
-    """Kirim A, B (8 byte) ke FPGA lalu tunggu 8 byte balasan.
-    tampil=True -> cetak tanda [KIRIM] dan [TERIMA]. Kembalikan 64 bit atau None."""
+    """Kirim A, B (8 byte) ke FPGA lalu tunggu 8 byte balasan."""
     data = a.to_bytes(4, "big") + b.to_bytes(4, "big")
     ser.reset_input_buffer()
     if tampil:
@@ -190,7 +183,7 @@ def info_hasil(got, exp, a_biasa=None, b_biasa=None):
 
 
 def proses(ser, a, b, a_biasa, b_biasa):
-    """Satu perkalian lengkap di mode coba, dengan tanda kirim/terima dan status."""
+    """Satu perkalian lengkap, dengan tanda kirim/terima dan status."""
     info_input(a, b)
     got = kirim_terima(ser, a, b, tampil=True)
     if got is None:
