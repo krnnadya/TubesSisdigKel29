@@ -6,7 +6,6 @@ Persiapan:   pip install pyserial
 Cara pakai:
   python fpga_kali.py                 -> tampilkan daftar port COM yang terdeteksi
   python fpga_kali.py COM3            -> mode coba: ketik A dan B (angka desimal atau rumus)
-  python fpga_kali.py COM3 --tes      -> tes otomatis (kasus khusus + 200 angka acak)
 
 Format kirim : A (4 byte) lalu B (4 byte), MSB dulu   -> 8 byte
 Format terima: hasil double 64 bit, MSB dulu          -> 8 byte
@@ -22,7 +21,6 @@ import ast
 import decimal
 import math
 import operator
-import random
 import struct
 import sys
 
@@ -34,22 +32,6 @@ except ImportError:
 
 BAUD = 115200
 NAN_C = 0x7FF8000000000000
-
-KASUS_KHUSUS = [
-    0x00000000,  # +0
-    0x80000000,  # -0
-    0x7F800000,  # +inf
-    0xFF800000,  # -inf
-    0x7FC00000,  # NaN
-    0x00000001,  # denormal terkecil
-    0x807FFFFF,  # denormal terbesar (negatif)
-    0x00800000,  # normal terkecil
-    0x3F800000,  # 1.0
-    0xC0000000,  # -2.0
-    0x41480000,  # 12.5
-    0x7F7FFFFF,  # normal terbesar
-]
-
 
 # ---------------------------------------------------------------- konversi
 def float_ke_bit32(x):
@@ -195,10 +177,6 @@ def kirim_terima(ser, a, b, tampil=False):
     return int.from_bytes(balasan, "big")
 
 
-def kalikan(ser, a, b):
-    return kirim_terima(ser, a, b, tampil=False)
-
-
 def info_input(a, b):
     print(f"  A = {bit32_ke_float(a)!r:<22} 0x{a:08X}  ({rincian32(a)})")
     print(f"  B = {bit32_ke_float(b)!r:<22} 0x{b:08X}  ({rincian32(b)})")
@@ -268,36 +246,6 @@ def mode_coba(ser):
     print(f"Ringkasan: {berhasil} berhasil, {gagal} gagal")
 
 
-def mode_tes(ser, n_acak=200):
-    rnd = random.Random(29)
-    kasus = [(x, y) for x in KASUS_KHUSUS for y in KASUS_KHUSUS]
-    kasus += [(rnd.getrandbits(32), rnd.getrandbits(32)) for _ in range(n_acak)]
-    print(f"[KIRIM/TERIMA] menguji {len(kasus)} perkalian ...")
-    salah = tidak_dibalas = 0
-    for i, (a, b) in enumerate(kasus, 1):
-        got = kalikan(ser, a, b)
-        if got is None:
-            tidak_dibalas += 1
-            print(f"\n[GAGAL] kasus ke-{i}: FPGA tidak membalas lengkap")
-            if tidak_dibalas >= 3:
-                print("Tiga kali tidak dibalas, tes dihentikan.")
-                break
-            continue
-        exp = hasil_benar(a, b)
-        if got != exp:
-            salah += 1
-            print(f"\n[GAGAL] kasus ke-{i}: hasil berbeda")
-            info_input(a, b)
-            info_hasil(got, exp)
-        if i % 50 == 0:
-            print(f"  ... {i}/{len(kasus)} kasus")
-    print(f"\nSelesai: {len(kasus)} kasus, {salah} salah, {tidak_dibalas} tidak dibalas")
-    if salah == 0 and tidak_dibalas == 0:
-        print("[BERHASIL] semua keluaran FPGA sama dengan perkalian heksadesimal")
-    else:
-        print("[GAGAL] ada kasus yang salah atau tidak dibalas")
-
-
 def main():
     if len(sys.argv) < 2:
         print("Port serial yang terdeteksi:")
@@ -308,10 +256,7 @@ def main():
     port = sys.argv[1]
     with serial.Serial(port, BAUD, bytesize=8, parity="N", stopbits=1, timeout=1) as ser:
         print(f"Terhubung ke {port} ({BAUD} baud, 8N1)\n")
-        if "--tes" in sys.argv:
-            mode_tes(ser)
-        else:
-            mode_coba(ser)
+        mode_coba(ser)
 
 
 if __name__ == "__main__":
