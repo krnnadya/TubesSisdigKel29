@@ -1,9 +1,19 @@
---=====================================================================
--- Top-Level - Full Precision Floating Point Multiplier
--- Top-Level : Menyambungkan semua modul
---  PC --serial--> uart_rx --byte--> datapath --A,B--> fp_mul (di dalam datapath)
---   PC <--serial-- uart_tx <--byte-- datapath
---=====================================================================
+-------------------------------------------------------------------------------
+-- TUGAS BESAR SISTEM DIGITAL EL2002
+-- KELOMPOK 29
+--
+-- Deskripsi Modul:
+-- Menghubungkan seluruh modul menjadi satu sistem, serta menghubungkannya
+-- dengan clock, tombol reset, jalur UART, dan LED pada board.
+--
+-- Input dan Output:
+-- INPUT:
+-- clk, rst, uart_rx_i
+--
+-- OUTPUT:
+-- 1. UART : uart_tx_o
+-- 2. LED status : led_busy, led_done, led_nan, led_inf, led_zero, led_state
+-------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
 
@@ -12,10 +22,10 @@ entity top_level is
 		CLKS_PER_BIT : integer := 434              -- 50 MHz / 115200 baud
 	);
 	port(
-		clk       : in  std_logic;                 -- CLOCK_50
+		clk       : in  std_logic;                 -- clock 50 MHz
 		rst       : in  std_logic;                 -- KEY[0], active LOW
-		uart_rx_i : in  std_logic;                 -- UART_RXD (dari PC)
-		uart_tx_o : out std_logic;                 -- UART_TXD (ke PC)
+		uart_rx_i : in  std_logic;                 -- dari PC
+		uart_tx_o : out std_logic;                 -- ke PC
 		led_busy  : out std_logic;                 -- LEDG[0]
 		led_done  : out std_logic;                 -- LEDG[1]
 		led_nan   : out std_logic;                 -- LEDG[2]
@@ -27,21 +37,23 @@ end entity top_level;
 
 architecture structural of top_level is
 
-	-- ---------- reset ----------
-	-- FSM memakai active LOW, sedangkan datapath, uart rx, dan uart tx memakai active HIGH, jadi dibalik dulu.
+	-- ============================================================
+	-- RESET : FSM memakai active LOW, sedangkan datapath, uart rx,
+	-- dan uart tx memakai active HIGH, jadi dibalik dahulu.
+	-- ============================================================
 	signal rst_high : std_logic;
 
-	-- ---------- data ----------
+	-- ===== DATA =====
 	signal rx_data : std_logic_vector(7 downto 0);   -- uart_rx ke datapath
 	signal tx_data : std_logic_vector(7 downto 0);   -- datapath ke uart_tx
 
-	-- ---------- status ke FSM ----------
+	-- ===== STATUS ke FSM =====
 	signal rx_valid : std_logic;                     -- dari uart_rx
 	signal bytes    : std_logic;                     -- dari datapath: 8 byte diterima / 8 byte terkirim
 	signal tx_busy  : std_logic;                     -- dari uart_tx
 	signal tx_done  : std_logic;                     -- dari uart_tx
 
-	-- ---------- kontrol dari FSM ----------
+	-- ===== KONTROL dari FSM =====
 	signal load_shift, clr_cnt, load_ab, load_result : std_logic;
 	signal load_tx, tx_start, tx_next, clr_led, set_done : std_logic;
 
@@ -49,9 +61,9 @@ begin
 
 	rst_high <= not rst;
 
-	-- =================================================================
-	-- 1. UART RX : serial -> 1 byte + pulsa rx_valid
-	-- =================================================================
+	-- ============================================================
+	-- UART RX
+	-- ============================================================
 	U_RX : entity work.uart_rx
 		generic map( CLKS_PER_BIT => CLKS_PER_BIT )
 		port map(
@@ -62,10 +74,9 @@ begin
 			rx_valid_o => rx_valid
 		);
 
-	-- =================================================================
-	-- 2. DATAPATH : penampung 8 byte, Reg A/B, fp_mul, Reg hasil,
-	--               antrean kirim, penghitung byte, register LED
-	-- =================================================================
+	-- ============================================================
+	-- DATAPATH
+	-- ============================================================
 	U_DP : entity work.datapath
 		port map(
 			clk         => clk,
@@ -88,9 +99,9 @@ begin
 			led_zero_o  => led_zero
 		);
 
-	-- =================================================================
-	-- 3. UART TX : 1 byte -> serial
-	-- =================================================================
+	-- ============================================================
+	-- UART TX
+	-- ============================================================
 	U_TX : entity work.uart_tx
 		generic map( CLKS_PER_BIT => CLKS_PER_BIT )
 		port map(
@@ -103,9 +114,9 @@ begin
 			tx_done_o  => tx_done
 		);
 
-	-- =================================================================
-	-- 4. FSM : control unit
-	-- =================================================================
+	-- ============================================================
+	-- FSM
+	-- ============================================================
 	U_FSM : entity work.fsm
 		port map(
 			clk         => clk,
