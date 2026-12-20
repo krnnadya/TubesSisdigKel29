@@ -225,6 +225,7 @@ def tanya(label):
 
 
 def mode_coba(ser):
+    print("========== FULL PRECISION FP MULTIPLIER ========== \n")
     print("Ketik A, Enter, lalu ketik B, Enter.")
     print("Contoh angka: 12.5   -7.25   0.1   1e-40   inf   -inf   nan")
     print("Contoh rumus: sqrt(2)   akar(3)   2^0.5   1/3   pi   e   sqrt(-1)")
