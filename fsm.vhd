@@ -1,9 +1,21 @@
---=====================================================================
--- Control Unit (FSM) - Full Precision Floating Point Multiplier
--- Tugas FSM: mengatur urutan
---   terima 8 byte (UART RX) -> kunci A,B -> hitung -> simpan hasil
---   -> kirim 8 byte (UART TX) -> selesai -> kembali ke IDLE
---=====================================================================
+-------------------------------------------------------------------------------
+-- TUGAS BESAR SISTEM DIGITAL EL2002
+-- KELOMPOK 29
+--
+-- Deskripsi Modul:
+-- Mengatur urutan kerja sistem, mulai dari menerima input, menyimpan
+-- dan menghitung hasil perkalian, hingga mengirimkan hasilnya ke PC.
+--
+-- Input dan Output:
+-- INPUT:
+-- 1. Sinyal : clk, reset
+-- 2. Sinyal status : rx_valid, byte_8, tx_busy, tx_done
+--
+-- OUTPUT:
+-- 1. Sinyal kontrol : load_shift, clr_cnt_rx, load_AB, load_result, load_tx, tx_start
+--	   tx_next, clr_led, set_done, busy
+-- 2. Debug : state_dbg
+-------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
 
@@ -30,8 +42,8 @@ entity fsm is
 		set_done    : out std_logic;  -- ke Reg LED   : nyalakan done
 		busy        : out std_logic;  -- langsung ke LED busy
 
-		-- ===== DEBUG: nomor state (boleh ke HEX0 / LEDR, boleh dibiarkan) =====
-		state_dbg   : out std_logic_vector(3 downto 0) -- gapaham debug
+		-- ===== DEBUG: nomor state =====
+		state_dbg   : out std_logic_vector(3 downto 0) -- menampilkan current state
 	);
 end entity fsm;
 
@@ -40,12 +52,11 @@ architecture rtl of fsm is
 	type state_t is (IDLE, RX, LATCH, COUNT,
 	                 TX_LOAD, TX_SEND, TX_WAIT, TX_SHIFT, DONE);
 	signal state, next_state : state_t;
-
+	
 begin
-
-	-- =================================================================
+	-- ============================================================
 	-- PROSES 1 : REGISTER STATE
-	-- =================================================================
+	-- ============================================================
 	state_reg : process(clk, reset)
 	begin
 		if reset = '0' then
@@ -55,12 +66,12 @@ begin
 		end if;
 	end process state_reg;
 
-	-- =================================================================
-	-- PROSES 2 : NEXT-STATE LOGIC + OUTPUT LOGIC (kombinasional)
-	-- =================================================================
+	-- ============================================================
+	-- PROSES 2 : NEXT-STATE LOGIC + OUTPUT LOGIC
+	-- ============================================================
 	comb : process(state, rx_valid, byte_8, tx_busy, tx_done)
 	begin
-		-- (a) nilai default
+		-- nilai default
 		next_state  <= state;
 		load_shift  <= '0';
 		clr_cnt_rx  <= '0';
@@ -73,15 +84,15 @@ begin
 		set_done    <= '0';
 		busy        <= '1';
 
-		-- (b) isi per state
+		-- isi per state
 		case state is
 
 			-- Menunggu byte pertama dari PC.
 			when IDLE =>
 				busy <= '0';
 				if rx_valid = '1' then
-					load_shift <= '1';   -- byte pertama langsung disimpan
-					clr_led    <= '1';   -- LED hasil lama baru dimatikan sekarang
+					load_shift <= '1';
+					clr_led    <= '1';
 					next_state <= RX;
 				end if;
 
@@ -108,7 +119,7 @@ begin
 				load_tx    <= '1';
 				next_state <= TX_SEND;
 
-			-- Menyuruh uart_tx mengirim 1 byte (jika kosong).
+			-- Menyuruh uart_tx mengirim 1 byte (DONE jika sudah 8 byte).
 			when TX_SEND =>
 				if byte_8 = '1' then
 					next_state <= DONE;
@@ -123,7 +134,7 @@ begin
 					next_state <= TX_SHIFT;
 				end if;
 
-			-- Menyiapkan byte berikutnya (DONE jika sudah 8 byte).
+			-- Menyiapkan byte berikutnya.
 			when TX_SHIFT =>
 				tx_next <= '1';
 				next_state <= TX_SEND;
@@ -131,16 +142,16 @@ begin
 			-- Meyalakan LED done (kembali ke IDLE).
 			when DONE =>
 				set_done   <= '1';
-				clr_cnt_rx <= '1';	-- mengosongkan byte_cnt
+				clr_cnt_rx <= '1';
 				next_state <= IDLE;
 
 		end case;
 	end process comb;
 
-	-- =================================================================
-	-- DEBUG : nomor state (0..8), berguna di testbench dan di board
-	-- =================================================================
-	with state select state_dbg <=	-- pakai LEDR[3..0]
+	-- ============================================================
+	-- DEBUG : nomor state (0..8)
+	-- ============================================================
+	with state select state_dbg <=
 		"0000" when IDLE,
 		"0001" when RX,
 		"0010" when LATCH,
